@@ -381,6 +381,9 @@ main { max-width: 1200px; margin: 0 auto; padding: 0 20px 56px; }
 }
 @media (max-width: 780px)  { .verdict-pills-row { grid-template-columns: repeat(2,1fr); } .scan-verdict-row { grid-auto-flow: row; grid-template-columns: repeat(3,1fr); } .incomplete-grid { grid-template-columns: 1fr; } }
 @media (max-width: 680px) {
+  /* a hover tooltip has no reader on a touch screen, and a 246px box hanging
+     off a 175px cell was the only thing making the page scroll sideways */
+  .funnel-tooltip { display: none; }
   .failure-grid { grid-template-columns: 1fr; }
   /* Toolbar: title + Export share the top row, filters wrap below */
   .toolbar { flex-wrap: wrap; gap: 10px; padding: 10px 16px; }

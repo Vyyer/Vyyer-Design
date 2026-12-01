@@ -193,10 +193,23 @@ textarea.f { resize: vertical; min-height: 68px; line-height: 1.5; }
 .suffix .f { flex: 1; }
 .suffix span { font-size: 12.5px; color: var(--text-tertiary); flex: 0 0 auto; }
 
+/* the breadcrumb above the title becomes a back button beside it */
+.backmini { display: none; width: 30px; height: 30px; flex: 0 0 auto; margin-left: -2px;
+  align-items: center; justify-content: center; border: 1px solid var(--border);
+  background: var(--surface); color: var(--text-secondary); border-radius: 9px; cursor: pointer; }
+.backmini:hover { color: var(--text-primary); border-color: var(--border-md); }
+.backmini svg { width: 15px; height: 15px; }
+
 @media (max-width: 760px) {
   .groups { grid-template-columns: 1fr; }
   .row { flex-direction: column; gap: 10px; }
   .row-ctl { width: 100%; justify-content: flex-start; }
+}
+@media (max-width: 620px) {
+  .back { display: none; }
+  .backmini { display: inline-flex; }
+  .toolbar h1 { font-size: 17px; }
+  main { padding: 0 14px 56px; }
 }
 
 /* ══ DARK MODE ═════════════════════════════════════════════════════════════ */
@@ -471,7 +484,9 @@ function renderDetail(){
   const g = group(view.group);
   document.getElementById('detailView').innerHTML = `
     <button class="back" onclick="closeGroup()">${icon('<path d="M15 6l-6 6 6 6"/>', 2.2)} Back to settings</button>
-    <div class="toolbar"><h1>${esc(g.name)}</h1><span class="sp"></span>${saveBtnHtml()}</div>
+    <div class="toolbar">
+      <button class="backmini" onclick="closeGroup()" aria-label="Back to settings">${icon('<path d="M15 6l-6 6 6 6"/>', 2.2)}</button>
+      <h1>${esc(g.name)}</h1><span class="sp"></span>${saveBtnHtml()}</div>
     ${g.cards.map(c => cardHtml(c)).join('')}`;
 }
 

@@ -195,8 +195,34 @@ main { max-width: 1200px; margin: 0 auto; padding: 24px 20px 64px; }
 .timing-val { font-size: 12px; font-weight: 600; color: var(--text-primary); min-width: 48px; text-align: right;
   font-variant-numeric: tabular-nums; }
 
-@media (max-width: 900px) { .detail-layout { grid-template-columns: 1fr; } .sidebar { position: static; } .check-grid { grid-template-columns: repeat(2,1fr); } .data-grid { grid-template-columns: repeat(2,1fr); } }
+/* minmax(0,…), not 1fr: a bare 1fr floors at the widest child's min width, and
+   the attempts strip is a scroller — it was stretching the page to 874px */
+@media (max-width: 900px) { .detail-layout { grid-template-columns: minmax(0, 1fr); } .sidebar { position: static; } .check-grid { grid-template-columns: repeat(2,1fr); } .data-grid { grid-template-columns: repeat(2,1fr); } }
 @media (max-width: 600px) { .check-grid, .data-grid { grid-template-columns: 1fr 1fr; } main { padding: 16px 12px 48px; } .timing-step { width: 110px; } }
+
+/* the breadcrumb above the record becomes a back button beside the name */
+.backmini { display: none; width: 32px; height: 32px; flex: 0 0 auto;
+  align-items: center; justify-content: center; border: 1px solid var(--border);
+  background: var(--surface); color: var(--text-secondary); border-radius: 9px;
+  cursor: pointer; text-decoration: none; }
+.backmini:hover { color: var(--text-primary); border-color: var(--border-md); }
+.backmini svg { width: 15px; height: 15px; }
+@media (max-width: 620px) {
+  .back-link { display: none; }
+  .backmini { display: inline-flex; }
+  .subject-head { gap: 10px; }
+  .subject-avatar { width: 36px; height: 36px; font-size: 13px; }
+  .subject-name { font-size: 16px; }
+  /* the timestamp column costs a third of a phone's width, so it moves above
+     the event it belongs to and the text gets the full line */
+  .tl-row { flex-direction: column-reverse; align-items: flex-start; gap: 2px; }
+  .tl-meta { text-align: left; }
+  .timing-step { width: 92px; font-size: 11.5px; }
+  /* the allowance note was taking a third of the strip from the chips */
+  .attempts-bar { flex-wrap: wrap; gap: 8px; }
+  .attempts-row { flex: 1 1 100%; }
+  .attempts-count { margin-left: 0; }
+}
 
 /* ══ DARK MODE ═════════════════════════════════════════════════════════════
    Matches history.html and dashboard.html — the theme is set by the nav
@@ -457,6 +483,8 @@ function renderSidebar(){
   const sessionUid = REC.id.toLowerCase().replace('vyr-','ef0c07fe-8153-4847-') + '…b97';
   const html = `
     <div class="subject-head">
+      <a class="backmini" href="history.html" aria-label="Back to History">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></a>
       <span class="subject-avatar" style="background:${c.bg};color:${c.fg}">${initials(REC.name)}</span>
       <div class="subject-name">${REC.name}</div>
     </div>

@@ -207,10 +207,65 @@ main { max-width: 1180px; margin: 0 auto; padding: 0 20px 72px; }
   border-radius: 10px; padding: 11px 12px; margin-top: 18px; }
 .newkey code { font-family: var(--mono); font-size: 12.5px; color: var(--sh-ink); flex: 1; min-width: 0; overflow-x: auto; white-space: nowrap; }
 
-@media (max-width: 900px) { .dcols { grid-template-columns: 1fr; } }
+/* minmax(0,…), not 1fr: a bare 1fr floors at the content's min width, and the
+   install snippet's min width is a line of code — it stretched the page */
+@media (max-width: 900px) { .dcols { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 900px) { .hide-sm { display: none; } }
 @media (max-width: 560px) { .d-time { display: none; } }
 .tablewrap { overflow-x: auto; }
+.dfoot { display: none; }
+
+/* ── phone: the table becomes cards, the same move History makes ── */
+.key-cards { display: none; flex-direction: column; gap: 12px; }
+.key-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm); padding: 14px 15px; cursor: pointer; transition: border-color .15s, transform .1s; }
+.key-card:active { transform: scale(0.995); }
+.kc-top { display: flex; align-items: center; gap: 8px; }
+.kc-top .keytext { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kc-top .iconbtn { flex: 0 0 auto; }
+.kc-meta { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px;
+  margin-top: 13px; padding-top: 12px; border-top: 1px solid var(--border); }
+.kc-cell { min-width: 0; }
+.kc-k { display: block; font-size: 10px; font-weight: 600; text-transform: uppercase;
+  letter-spacing: .05em; color: var(--text-tertiary); margin-bottom: 2px; }
+.kc-v { display: block; font-size: 12.5px; color: var(--text-primary);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kc-v .result-badge { vertical-align: -2px; }
+
+/* the breadcrumb above the title becomes a back button beside it */
+.backmini { display: none; width: 30px; height: 30px; flex: 0 0 auto; margin-left: -4px;
+  align-items: center; justify-content: center; border: 1px solid var(--border);
+  background: var(--surface); color: var(--text-secondary); border-radius: 9px; cursor: pointer; }
+.backmini:hover { color: var(--text-primary); border-color: var(--border-md); }
+.backmini svg { width: 15px; height: 15px; }
+
+@media (max-width: 640px) {
+  main { padding: 0 14px 56px; }
+  .tablewrap { display: none; }
+  .key-cards { display: flex; }
+  /* search and the status filter share the line */
+  .filters { flex-wrap: nowrap; gap: 8px; }
+  .search { flex: 1 1 auto; min-width: 0; }
+  .dd { flex: 0 0 auto; }
+  .dd-trigger { min-width: 0; gap: 7px; padding: 9px 11px; font-size: 12.5px; }
+  .dd-menu { left: auto; right: 0; }
+  .back { display: none; }
+  .backmini { display: inline-flex; }
+  .dhead-key .keytext { font-size: 15px; }
+  .toolbar { gap: 10px; }
+  .toolbar .btn { padding: 9px 12px; }
+  /* the key is long and Deprecate is wide: back + key hold the first line,
+     the button takes the second rather than pushing the page sideways */
+  #detailView .toolbar { flex-wrap: wrap; }
+  #detailView .toolbar .sp { display: none; }
+  #detailView .dhead-key { flex: 1 1 auto; min-width: 0; }
+  #detailView .dhead-key .keytext { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* Deprecate is the one destructive action here, so it sits at the FOOT of
+     the page on a phone rather than under the key it would destroy */
+  #detailView .toolbar .btn.danger { display: none; }
+  .dfoot { display: block; margin-top: 24px; }
+  .dfoot .btn { width: 100%; justify-content: center; padding: 12px; }
+}
 
 /* ══ DARK MODE ═════════════════════════════════════════════════════════════ */
 [data-theme="dark"] {
@@ -337,15 +392,14 @@ function renderList(){
       <button class="btn primary" onclick="openGenerate()">${icon('<path d="M12 5v14M5 12h14"/>', 2.2)}Generate key</button>
     </div>
     <div class="note">${icon('<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8v.01"/>', 1.9)}
-      <div>A key is tied to the domain it was issued for, and Vyyer rejects requests from anywhere else.
-      Keys are <b>masked</b> here — reveal one only when you need to read it.</div></div>
+      <div>A key is tied to the domain it was issued for, and Vyyer rejects requests from anywhere else.</div></div>
     <div class="filters">
       <div class="search">${icon('<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>', 2)}
         <input type="text" id="q" placeholder="Search by key or domain…" value="${esc(view.q)}" autocomplete="off"
           oninput="view.q=this.value; paintRows()"></div>
       ${ddHtml('status', [{v:'all',l:'All statuses'},{v:'active',l:'Active'},{v:'deprecated',l:'Deprecated'}])}
     </div>
-    <div class="card"><div id="rows">${tableHtml(rows)}</div></div>
+    <div id="rows">${tableHtml(rows)}</div>
     <div class="count" id="count">${countText(rows)}</div>`;
 }
 
@@ -354,15 +408,36 @@ const countText = rows => rows.length === KEYS.length
   : rows.length + ' of ' + KEYS.length + ' keys';
 
 function tableHtml(rows){
-  if(!rows.length) return `<div class="empty">${icon('<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>', 1.6)}
+  if(!rows.length) return `<div class="card"><div class="empty">${icon('<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>', 1.6)}
     <div class="empty-title">No keys match</div>
-    <div class="empty-sub">Try a different search, or clear the filters.</div></div>`;
-  return `<div class="tablewrap"><table class="hist-table">
+    <div class="empty-sub">Try a different search, or clear the filters.</div></div></div>`;
+  /* both are always rendered; the breakpoint decides which one is shown */
+  return `<div class="card tablewrap"><table class="hist-table">
     <thead><tr>
       <th>API key</th><th class="hide-sm">Domain</th>
       <th class="col-date">Created</th><th>Status</th><th></th>
     </tr></thead>
-    <tbody>${rows.map(rowHtml).join('')}</tbody></table></div>`;
+    <tbody>${rows.map(rowHtml).join('')}</tbody></table></div>
+    <div class="key-cards">${rows.map(cardHtml).join('')}</div>`;
+}
+
+/* A five-column table doesn't fit a phone, and a sideways scroll hides the
+   column that matters. Same rows, stacked. */
+function cardHtml(k){
+  const shown = !!view.shown[k.id];
+  return `<div class="key-card" onclick="openKey('${k.id}')">
+    <div class="kc-top">
+      <span class="keytext">${esc(shown ? k.id : mask(k.id))}</span>
+      <button class="iconbtn" title="${shown ? 'Hide' : 'Reveal'}" onclick="event.stopPropagation(); reveal('${k.id}')">${icon(shown ? EYE_OFF : EYE, 1.8)}</button>
+      <button class="iconbtn" title="Copy key" onclick="event.stopPropagation(); copy('${k.id}', this)">${icon(COPY, 1.8)}</button>
+    </div>
+    <div class="kc-meta">
+      <div class="kc-cell"><span class="kc-k">Domain</span><span class="kc-v">${esc(k.target)}</span></div>
+      <div class="kc-cell"><span class="kc-k">Status</span><span class="kc-v">${badge(k.status)}</span></div>
+      <div class="kc-cell"><span class="kc-k">Created</span><span class="kc-v">${fmtDate(k.created)}</span></div>
+      <div class="kc-cell"><span class="kc-k">Created by</span><span class="kc-v">${esc(k.by)}</span></div>
+    </div>
+  </div>`;
 }
 
 function rowHtml(k){
@@ -409,13 +484,14 @@ function renderDetail(){
   document.getElementById('detailView').innerHTML = `
     <button class="back" onclick="closeKey()">${icon('<path d="M15 6l-6 6 6 6"/>', 2.2)} Back to API keys</button>
     <div class="toolbar">
+      <button class="backmini" onclick="closeKey()" aria-label="Back to API keys">${icon('<path d="M15 6l-6 6 6 6"/>', 2.2)}</button>
       <div class="dhead-key">
         <span class="keytext">${esc(shown ? k.id : mask(k.id))}</span>
         <button class="iconbtn" title="${shown ? 'Hide' : 'Reveal'}" onclick="reveal('${k.id}')">${icon(shown ? EYE_OFF : EYE, 1.8)}</button>
         <button class="iconbtn" title="Copy key" onclick="copy('${k.id}', this)">${icon(COPY, 1.8)}</button>
       </div>
       <span class="sp"></span>
-      ${dead ? '' : `<button class="btn danger" onclick="askDeprecate()">${icon('<path d="M4 7h16M10 11v6M14 11v6"/><path d="M6 7l1 12.2A1.8 1.8 0 008.8 21h6.4a1.8 1.8 0 001.8-1.8L18 7"/><path d="M9.5 7V4.8A1.3 1.3 0 0110.8 3.5h2.4A1.3 1.3 0 0114.5 4.8V7"/>', 1.8)}Deprecate key</button>`}
+      ${dead ? '' : `<button class="btn danger" onclick="askDeprecate()">${DEPRECATE_IC}Deprecate key</button>`}
     </div>
     ${dead ? `<div class="note warn">${icon('<path d="M12 3l9.5 17H2.5z"/><path d="M12 10v4M12 17v.01"/>', 1.8)}
       <div><b>This key is deprecated.</b> Vyyer rejects every request made with it. Generate a new key and
@@ -445,8 +521,11 @@ function renderDetail(){
           <a href="#">${icon('<path d="M6 2.8h7.5L19 8.3v12.9a1 1 0 01-1 1H6a1 1 0 01-1-1V3.8a1 1 0 011-1z"/><path d="M13.2 3v5.4H19"/><path d="M8.4 13h7M8.4 16.7h4.6"/>')}Terms &amp; conditions</a>
         </div>
       </div>
-    </div>`;
+    </div>
+    ${dead ? '' : `<div class="dfoot"><button class="btn danger" onclick="askDeprecate()">${DEPRECATE_IC}Deprecate key</button></div>`}`;
 }
+
+const DEPRECATE_IC = icon('<path d="M4 7h16M10 11v6M14 11v6"/><path d="M6 7l1 12.2A1.8 1.8 0 008.8 21h6.4a1.8 1.8 0 001.8-1.8L18 7"/><path d="M9.5 7V4.8A1.3 1.3 0 0110.8 3.5h2.4A1.3 1.3 0 0114.5 4.8V7"/>', 1.8);
 
 /* the plain-text version each snippet copies, kept alongside the highlighted one */
 const SNIPPETS = {};

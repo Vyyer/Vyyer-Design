@@ -151,7 +151,10 @@ body{font-family:var(--font);background:var(--bg);color:var(--ink);height:100vh;
 .nav:hover{color:var(--ink);border-color:var(--line-2)}
 
 .stage{flex:1;display:flex;align-items:center;justify-content:center;gap:14px;overflow:auto;position:relative;
-  padding:22px 22px calc(22px + var(--hintspace,41px))}
+  padding:22px 22px calc(22px + var(--hintspace,41px));
+  /* the preview is swipeable, so the browser keeps the vertical gesture and we
+     take the horizontal one; a drag over a mock shouldn't select its text */
+  touch-action:pan-y;user-select:none;-webkit-user-select:none}
 .hint{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);font-size:11.5px;color:var(--ink-3);
   background:var(--panel);border:1px solid var(--line);padding:6px 12px;border-radius:99px;pointer-events:none}
 
@@ -427,11 +430,16 @@ select{appearance:none;background-image:var(--caret-img);
   .top .seg button{padding:5px 8px}
   .btn{padding:7px 11px}
 
-  /* the bar carries the screen name, centred; the arrows stay where they are on
-     desktop — either side of the preview, where the thing they change is */
-  .cbar{gap:6px;padding:0 10px}
-  .cbar::before{content:'';flex:1}
-  .nmbtn{flex:0 1 auto;min-width:0;display:flex;align-items:center;justify-content:center;gap:5px;
+  /* the bar carries the screen name centred ON THE BAR — two flexible spacers
+     can't do it when only one side holds a control, so the button is centred
+     absolutely and the switcher sits over the right end of it */
+  .cbar{gap:6px;padding:0 10px;position:relative}
+  .cbar .sp{display:none}
+  .cbar .seg{margin-left:auto}
+  .cbar .seg button{padding:5px 7px}
+  .cbar .seg button b{display:none}          /* icons carry it; the words don't fit */
+  .nmbtn{position:absolute;left:50%;transform:translateX(-50%);max-width:calc(100% - 150px);
+    min-width:0;display:flex;align-items:center;justify-content:center;gap:5px;
     background:transparent;border:0;color:inherit;font:inherit;cursor:pointer;padding:6px 4px}
   .nmbtn .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .nmbtn .cv{display:block;width:13px;height:13px;flex:0 0 auto;color:var(--ink-3)}
@@ -458,6 +466,11 @@ select{appearance:none;background-image:var(--caret-img);
   .rs-body .grp>button{padding:12px 9px;font-size:13px}
   .rs-body .grp>button .chev{width:14px;height:14px}
   .rs-body .screenbtn{padding:11px 9px;font-size:13.5px}
+
+  /* every row of the sheet that isn't a setting costs settings below it */
+  .grab{height:16px}
+  .insp .hd{padding:8px 14px 9px}
+  .insp .hd p{display:none}
 }
 </style>
 </head>
@@ -533,6 +546,7 @@ select{appearance:none;background-image:var(--caret-img);
   <div class="swatches" id="cpopSwatches"></div>
 </div>
 
+<script src="bokeh.js"></script>
 <script src="shell.js"></script>
 <!-- the same generator the live widget uses, so the colours a client picks here
      are the colours the shipped code is drawn with -->
@@ -760,8 +774,10 @@ const SCREENS = [
              cnrSqStyle:{value:'Square'},  cnrSqColor:{derive:()=>val('qr','dots')},
              cnrDotStyle:{value:'Square'}, cnrDotColor:{derive:()=>val('qr','dots')},
              image:{value:''}, imageSize:{value:.4}, imageMargin:{value:4}, hideBgDots:{value:true},
-             margin:{value:0}, ecLevel:{value:'M'}}},
-    marks:  {label:'Corner marks',type:'qrguide',props:{boxBg:{bind:'pageBg'}, color:{bind:'secondaryText'}, width:{value:2}}},
+             margin:{value:1}, ecLevel:{value:'M'}}},
+    /* the box behind the marks is transparent by default — the client's own
+       background should run straight through it */
+    marks:  {label:'Corner marks',type:'qrguide',props:{boxBg:{value:'rgba(0,0,0,0)'}, color:{bind:'secondaryText'}, width:{value:2}}},
     link:   {label:'Alternative link', type:'textlink', props:{text:{value:'Send me a link instead'}, align:{value:'Center'},
              color:{bind:'accent'}, font:{bind:'fontBody'}, size:{value:15}, weight:{value:600}, underline:{value:true}}},
  }},
@@ -1119,15 +1135,27 @@ const QR_EC_NOTE    = {L:'L — 7% recoverable', M:'M — 15% recoverable',
 const qrType = label => ({'Square':'square','Dots':'dots','Rounded':'rounded','Extra rounded':'extra-rounded',
   'Classy':'classy','Classy rounded':'classy-rounded','Dot':'dot'})[label];
 let qrGen = null, qrGenKey = '';
+/* The generator lays a code out on a whole number of pixels per module, so a
+   quiet zone measured in PIXELS of a 118px box does nothing until it crosses
+   the next rounding step — 1, 2 and 3 all drew the same code. So the code is
+   generated at a generous module size and scaled to the box instead, and the
+   quiet zone is set in MODULES, which is the unit the spec uses (4 is the
+   standard margin). */
+const QR_UNIT = 12;                 /* px per module while generating */
+let qrModules = 29;                 /* read back off the generated code */
 function qrOptions(){
   const img = val('qr','image');
-  return {width:QR_SIZE, height:QR_SIZE, type:'svg', data:QR_DATA,
-    margin: +val('qr','margin') || 0,
+  const quiet = Math.max(0, Math.round(+val('qr','margin') || 0));   /* in modules */
+  const side = (qrModules + 2*quiet) * QR_UNIT;
+  return {width:side, height:side, type:'svg', data:QR_DATA,
+    margin: quiet * QR_UNIT,
     image: img || undefined,
     qrOptions:{errorCorrectionLevel: val('qr','ecLevel') || 'M'},
     imageOptions:{hideBackgroundDots: !!val('qr','hideBgDots'),
                   imageSize: +val('qr','imageSize') || .4,
-                  margin: +val('qr','imageMargin') || 0},
+                  /* set in the pixels of the displayed code, scaled into the
+                     generator's larger space so the gap looks the same */
+                  margin: Math.round((+val('qr','imageMargin') || 0) * side / QR_SIZE)},
     dotsOptions:{color: val('qr','dots'), type: qrType(val('qr','dotStyle'))},
     backgroundOptions:{color: val('qr','bg')},
     cornersSquareOptions:{color: val('qr','cnrSqColor'), type: qrType(val('qr','cnrSqStyle'))},
@@ -1148,6 +1176,20 @@ function paintQR(){
   else if(k !== qrGenKey) qrGen.update(o);
   qrGenKey = k;
   qrGen.append(host);
+  /* the generator writes a fixed-size svg with no viewBox, so give it one and
+     let it scale to the box — that is what makes the module size independent
+     of the quiet zone */
+  const svg = host.querySelector('svg');
+  if(svg){
+    if(!svg.getAttribute('viewBox'))
+      svg.setAttribute('viewBox', `0 0 ${svg.getAttribute('width')} ${svg.getAttribute('height')}`);
+    svg.setAttribute('width','100%'); svg.setAttribute('height','100%');
+    svg.style.display = 'block';
+  }
+  /* the module count comes from the data and the error correction level, so it
+     is known only once a code exists. One re-run settles it. */
+  const n = qrGen._qr && qrGen._qr.getModuleCount && qrGen._qr.getModuleCount();
+  if(n && n !== qrModules){ qrModules = n; paintQR(); }
 }
 /* a QR has to out-contrast its own background to scan at all */
 function qrContrast(bg, dots){
@@ -1316,9 +1358,7 @@ function bokehLayer(){
   if(val('__bg','style')!=='Logo blur') return '';
   return `<canvas class="bokeh" id="bokehCanvas" width="390" height="844"></canvas>`;
 }
-const BOKEH = {src:null, colors:null};
-/* x, y and radius as fractions — six ovals, spread corner to corner */
-const BLOBS = [[.16,.10,.46],[.84,.06,.40],[.52,.32,.50],[.10,.60,.46],[.90,.56,.42],[.44,.94,.52]];
+const BOKEH = {src:null, colors:null, img:null};
 
 /* a logo with no usable colour still gets a wash, built from the accent */
 /* With no logo uploaded the screen still shows Vyyer's own mark, so the wash is
@@ -1326,62 +1366,24 @@ const BLOBS = [[.16,.10,.46],[.84,.06,.40],[.52,.32,.50],[.10,.60,.46],[.90,.56,
    changing the button fill quietly repainted the background. */
 const VY_BOKEH = [{r:160,g:217,b:89}, {r:62,g:122,b:46}, {r:116,g:179,b:60}];
 function bokehFallback(){ return VY_BOKEH; }
-function sampleLogoColors(img){
-  try{
-    const S=48, c=document.createElement('canvas');
-    c.width=S; c.height=S;
-    const cx=c.getContext('2d', {willReadFrequently:true});
-    cx.drawImage(img,0,0,S,S);
-    const d=cx.getImageData(0,0,S,S).data;
-    /* first pass keeps only saturated colour; a monochrome mark falls through
-       to the second, which accepts anything that isn't paper white */
-    const pick = strict => {
-      const bucket={};
-      for(let i=0;i<d.length;i+=4){
-        if(d[i+3]<128) continue;                       /* logos are transparent */
-        const q=v=>Math.min(255, Math.round(v/32)*32);
-        const r=q(d[i]), g=q(d[i+1]), b=q(d[i+2]);
-        const lum=(r+g+b)/3, mx=Math.max(r,g,b), mn=Math.min(r,g,b);
-        if(strict){ if(lum<30||lum>230||mx-mn<25) continue; }
-        else      { if(lum>245) continue; }
-        const k=r+','+g+','+b; bucket[k]=(bucket[k]||0)+1;
-      }
-      return Object.entries(bucket).sort((a,b)=>b[1]-a[1]).slice(0,6)
-        .map(([k])=>{ const p=k.split(',').map(Number); return {r:p[0],g:p[1],b:p[2]}; });
-    };
-    const strict=pick(true);
-    return strict.length ? strict : (pick(false).length ? pick(false) : null);
-  }catch(e){ return null; }                            /* a tainted canvas just falls back */
-}
+const sampleLogoColors = img => VyyerBokeh.sampleColors(img);
+
+/* The generator, its blur, the grain and the rest are tuned in bokeh.html and
+   saved to localStorage — read per paint so applying there shows up here on
+   the next keystroke. */
 function drawBokeh(cv, colors, mode){
-  const ctx=cv.getContext('2d'), w=cv.width, h=cv.height, max=Math.max(w,h);
-  ctx.globalCompositeOperation='source-over';
-  ctx.fillStyle = mode==='dark' ? '#101013' : '#F4F5F8';
-  ctx.fillRect(0,0,w,h);
-  ctx.globalCompositeOperation = mode==='dark' ? 'screen' : 'multiply';
-  const alpha = mode==='dark' ? .62 : .42;
-  BLOBS.forEach((p,i)=>{
-    const c=colors[i%colors.length];
-    const x=p[0]*w, y=p[1]*h, rad=max*p[2]*0.5;
-    const g=ctx.createRadialGradient(x,y,0,x,y,rad);
-    g.addColorStop(0, `rgba(${c.r},${c.g},${c.b},${alpha})`);
-    g.addColorStop(1, `rgba(${c.r},${c.g},${c.b},0)`);
-    ctx.fillStyle=g; ctx.fillRect(0,0,w,h);
-  });
-  /* the wash that keeps the copy legible over whatever the logo turned out to be */
-  ctx.globalCompositeOperation='source-over';
-  ctx.fillStyle = mode==='dark' ? 'rgba(10,10,13,.42)' : 'rgba(255,255,255,.46)';
-  ctx.fillRect(0,0,w,h);
+  VyyerBokeh.paint(cv, {colors, mode, img:BOKEH.img, cfg:VyyerBokeh.read()});
 }
+
 function paintBokeh(){
   const cv=document.getElementById('bokehCanvas'); if(!cv) return;
   const mode=activeMode(), src=tok('logo');
-  if(!src){ drawBokeh(cv, bokehFallback(), mode); return; }
+  if(!src){ BOKEH.img=null; drawBokeh(cv, bokehFallback(), mode); return; }
   if(BOKEH.src===src && BOKEH.colors){ drawBokeh(cv, BOKEH.colors, mode); return; }
   drawBokeh(cv, BOKEH.colors || bokehFallback(), mode);   /* something now */
   const img=new Image();
   img.onload=()=>{
-    BOKEH.src=src; BOKEH.colors=sampleLogoColors(img) || bokehFallback();
+    BOKEH.src=src; BOKEH.img=img; BOKEH.colors=sampleLogoColors(img) || bokehFallback();
     const live=document.getElementById('bokehCanvas');
     if(live) drawBokeh(live, BOKEH.colors, activeMode());
   };
@@ -1687,7 +1689,7 @@ function renderScreen(){
       <div data-el="logo" style="display:flex;width:100%;justify-content:${JUST[(val('logo','align')||'Center')]};
         margin-bottom:18px">${logoMark(val('logo','scale'), ink, val('logo','src'))}</div>
       ${txt('title','margin-bottom:20px;line-height:1.35;width:100%')}
-      <div style="width:100%;max-width:284px">
+      <div style="width:100%">
         ${txt('flabel','margin-bottom:7px')}
         <div data-el="field" style="background:${fb};border:1px solid ${val('field','border')};border-radius:${fr}px;
           height:46px;display:flex;align-items:center;padding:0 14px;margin-bottom:16px">
@@ -1703,7 +1705,7 @@ function renderScreen(){
       ${closeBtn()}
       <div data-el="img" style="margin-bottom:26px">${progressMark(val('img','scale'), val('img','custom'))}</div>
       ${txt('title','margin-bottom:8px')}
-      ${txt('desc','line-height:1.5;max-width:28ch')}
+      ${txt('desc','line-height:1.5')}
     </div>`;
   }
   else if(id==='dverdict'){
@@ -1711,7 +1713,7 @@ function renderScreen(){
       ${closeBtn()}
       ${verdictIcon()}
       ${txt('title','margin:22px 0 8px')}
-      ${txt('desc','line-height:1.5;max-width:28ch')}
+      ${txt('desc','line-height:1.5')}
     </div>`;
   }
 
@@ -1731,8 +1733,12 @@ function renderScreen(){
 
   if(insp0) insp0.scrollTop=inspTop;
   document.querySelectorAll('[data-el]').forEach(n=>{
-    /* clicking the same element again clears the selection */
-    n.onclick = e=>{ e.stopPropagation(); select(n.dataset.el===state.sel ? null : n.dataset.el); };
+    /* clicking the same element again clears the selection. SWIPED guards the
+       click that ends a swipe: by then this node has been replaced by the new
+       screen's render, so the event never reaches the document and the guard
+       there cannot see it — the handler has to check for itself. */
+    n.onclick = e=>{ e.stopPropagation(); if(SWIPED) return;
+      select(n.dataset.el===state.sel ? null : n.dataset.el); };
   });
   const chip=document.getElementById('gateChip');
   if(chip){ chip.hidden = !gate; if(gate) chip.title = gate.why; }
@@ -2203,6 +2209,8 @@ function ctlFor(type, value, elId, prop, opts){
   if(type==='bullet') return bulletCtl(value, elId, prop);
   if(type==='listlong') return listFieldCtl(value, live, mk);
   if(type==='radius') return sliderCtl(value, 0, 32, 1, live, mk);
+  /* modules, not pixels — 4 is the margin the QR spec asks for */
+  if(type==='quiet')  return sliderCtl(value, 0, 6, 1, live, mk);
   if(type==='scale')  return sliderCtl(value, .5, 2, .05, live, mk);
   /* a logo may cover at most about a third of a code and still scan */
   if(type==='qrsize') return sliderCtl(value, .1, .5, .05, live, mk);
@@ -2286,7 +2294,7 @@ const PROP_UI = {
            ['cnrDotStyle','Corner dot style','pick',QR_CNR_DOT],['cnrDotColor','Corner dot color','color'],
            ['image','Center image','upload'],['imageSize','Image size','qrsize'],
            ['imageMargin','Image margin','radius'],['hideBgDots','Hide dots behind image','toggle'],
-           ['margin','Quiet zone','radius'],['ecLevel','Error correction','pick',QR_EC]],
+           ['margin','Quiet zone','quiet'],['ecLevel','Error correction','pick',QR_EC]],
   status:  [['text','Initial message','text'],['bg','Message fill','color'],['color','Message text','color'],
             ['errorBg','Error fill','color'],['errorColor','Error text','color'],
             ['successBg','Capture fill','color'],['successColor','Capture text','color']],
@@ -2635,6 +2643,57 @@ function goTo(i){
 }
 function goScreen(id){ goTo(FLAT.findIndex(f=>f.id===id)); }
 
+/* Swipe the preview to move between screens — the arrows still work, and on a
+   phone this is the gesture people try first. A drag that turns out to be a
+   swipe must not also land as a click on whatever element it started over, so
+   the click that follows one is swallowed. */
+let SWIPED = false;                      /* a swipe is in flight; see renderScreen */
+(function wireSwipe(){
+  const SWIPE = 45;                      /* px before a drag counts as one */
+  let x0 = 0, y0 = 0, id = null;
+  const inStage = t => { const st = document.getElementById('stage'); return st && st.contains(t); };
+  addEventListener('pointerdown', e=>{
+    /* cleared HERE, not on the swallowed click: a touch swipe often fires no
+       click at all, and a flag left standing would eat the next real tap */
+    SWIPED = false;
+    if(e.button || !inStage(e.target)) return;
+    id = e.pointerId; x0 = e.clientX; y0 = e.clientY;
+  });
+  addEventListener('pointerup', e=>{
+    if(e.pointerId !== id) return;
+    id = null;
+    const dx = e.clientX - x0, dy = e.clientY - y0;
+    if(Math.abs(dx) < SWIPE || Math.abs(dx) < Math.abs(dy) * 1.4) return;
+    SWIPED = true;
+    goTo(flatIndex() + (dx < 0 ? 1 : -1));
+  });
+  addEventListener('pointercancel', ()=>{ id = null; });
+
+  /* A trackpad swipe is not a drag — it arrives as wheel events carrying
+     deltaX, so it needs its own path. preventDefault matters twice over: it
+     stops the stage scrolling sideways, and it stops the browser reading the
+     same gesture as history back/forward. The lock holds until the momentum
+     stops, so one flick moves one screen rather than ten. */
+  const WHEEL = 70;
+  let wx = 0, locked = false, idle = 0;
+  addEventListener('wheel', e=>{
+    if(!inStage(e.target)) return;
+    if(Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;     /* vertical: let it scroll */
+    e.preventDefault();
+    clearTimeout(idle);
+    idle = setTimeout(()=>{ wx = 0; locked = false; }, 240);
+    if(locked) return;
+    wx += e.deltaX;
+    if(Math.abs(wx) < WHEEL) return;
+    const dir = wx > 0 ? 1 : -1;                             /* pushing content left = next */
+    locked = true; wx = 0;
+    goTo(flatIndex() + dir);
+  }, {passive:false});
+  addEventListener('click', e=>{
+    if(SWIPED){ e.stopPropagation(); e.preventDefault(); }
+  }, true);
+})();
+
 /* ---------------------------------------------------------------------------
    PHONE
    The bar carries the screen name, centred, with the whole rail a tap behind it;
@@ -2758,7 +2817,7 @@ function renderModeSwitch(){
   seg.innerHTML=['light','dark'].map(m=>`<button class="${m===mode?'on':''}" onclick="setMode('${m}')">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">${m==='dark'
       ?'<path d="M20 14.5A8.5 8.5 0 019.5 4a8.5 8.5 0 1010.5 10.5z"/>'
-      :'<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2" stroke-linecap="round"/>'}</svg>${m==='dark'?'Dark':'Light'}</button>`).join('');
+      :'<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2" stroke-linecap="round"/>'}</svg><b>${m==='dark'?'Dark':'Light'}</b></button>`).join('');
 }
 
 document.getElementById('undoBtn').onclick=undo;
