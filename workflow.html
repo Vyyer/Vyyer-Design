@@ -372,9 +372,27 @@ main { max-width: 1000px; margin: 0 auto; padding: 0 20px 72px; }
 .back svg { width: 13px; height: 13px; }
 .toolbar-switch { display: flex; align-items: center; gap: 9px; font-size: 12.5px; font-weight: 600; color: var(--text-secondary); }
 
+/* the breadcrumb above the title becomes a back button beside it */
+.backmini { display: none; width: 30px; height: 30px; flex: 0 0 auto; margin-left: -2px;
+  align-items: center; justify-content: center; border: 1px solid var(--border);
+  background: var(--surface); color: var(--text-secondary); border-radius: 9px; cursor: pointer; }
+.backmini:hover { color: var(--text-primary); border-color: var(--border-md); }
+.backmini svg { width: 15px; height: 15px; }
+
 @media (max-width: 720px) {
-  .svc { flex-wrap: wrap; }
   .toolbar { flex-wrap: wrap; }
+  /* A service row is four columns of desktop. On a phone the text column got
+     squeezed to ~100px and every line wrapped twice, so it becomes a grid:
+     icon beside the text, Configure and the switch on their own row. */
+  .svc { display: grid; grid-template-columns: 38px minmax(0, 1fr); gap: 12px 13px; align-items: start; }
+  .svc-side { grid-column: 1 / -1; justify-content: space-between; width: 100%; padding-top: 0; }
+  .svc-meta { margin-top: 8px; }
+  .back { display: none; }
+  .backmini { display: inline-flex; }
+  .toolbar h1 { font-size: 17px; }
+}
+@media (max-width: 480px) {
+  main { padding: 0 14px 56px; }
 }
 
 /* ══ DARK MODE ═════════════════════════════════════════════════════════════
@@ -819,6 +837,7 @@ function renderDetail(){
   document.getElementById('detailView').innerHTML = `
     <button class="back" onclick="closeService()">${icon('<path d="M15 6l-6 6 6 6"/>', 2.2)} Back to workflow</button>
     <div class="toolbar">
+      <button class="backmini" onclick="closeService()" aria-label="Back to workflow">${icon('<path d="M15 6l-6 6 6 6"/>', 2.2)}</button>
       <h1>${esc(s.name)}</h1>
       <span class="sp"></span>
       <span class="toolbar-switch">${s.on ? 'On' : 'Off'} ${switchHtml(s.on, `toggleService('${s.id}')`)}</span>

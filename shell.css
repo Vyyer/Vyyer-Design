@@ -120,7 +120,8 @@
   background:var(--sh-panel);border:1px solid var(--sh-line-2);border-radius:13px;
   box-shadow:var(--sh-shadow-pop);overflow:hidden;font-family:var(--sh-font)}
 .sh-pop.open{display:block}
-.sh-ph{padding:13px 14px}
+.sh-ph{padding:13px 14px;display:flex;align-items:center;gap:12px}
+.sh-phmain{flex:1;min-width:0}
 .sh-ph .sh-em{font:500 12.5px var(--sh-font);color:var(--sh-ink);word-break:break-all}
 .sh-lnk{margin-top:5px;border:0;background:transparent;padding:0;cursor:pointer;
   font:600 12px var(--sh-font);color:var(--sh-accent-text)}
@@ -198,6 +199,13 @@
   background:var(--sh-panel);border:1px solid var(--sh-line-2);border-radius:10px;padding:8px 13px;
   cursor:pointer;white-space:nowrap}
 .sh-exp>button:hover{border-color:var(--sh-ink-3);background:var(--sh-panel)}
+.sh-exp>button b{font-weight:600}
+/* on a phone the word costs more than it carries — the icon alone, in a square */
+@media (max-width:620px){
+  .sh-exp>button{padding:9px;gap:0}
+  .sh-exp>button b,.sh-exp>button .cv{display:none}
+  .sh-exp>button svg{width:16px;height:16px}
+}
 .sh-exp.open>button{border-color:var(--sh-ink-3)}
 .sh-exp>button svg{width:14px;height:14px;flex:0 0 auto}
 .sh-exp>button .cv{opacity:.5;transition:transform .15s;width:12px;height:12px;margin-left:-1px}
@@ -212,6 +220,18 @@
 .sh-expmenu button:hover svg{color:var(--sh-accent-text)}
 .sh-expmenu .ext{margin-left:auto;font:500 11px var(--sh-font);color:var(--sh-ink-3)}
 
+/* the theme switcher's home on a phone: pinned right in the menu's header,
+   centred against the email and Edit Profile */
+.sh-themerow{display:none;flex:0 0 auto}
+
 /* narrow windows: labels go before anything else collapses */
 @media (max-width:1280px){ .sh-tabs a span{display:none} .sh-tabs a{padding:7px 9px} .sh-docs{display:none} }
 @media (max-width:980px){ .sh-who{display:none} }
+/* phone: the mark carries the brand on its own, and the theme switcher moves
+   into the account menu (placeTheme() in shell.js) to give the tabs the room */
+@media (max-width:620px){
+  .sh-brand span{display:none}
+  .sh-brand{margin-right:6px}
+  .sh-nav{gap:4px;padding:0 12px}
+  .sh-themerow{display:block}
+}

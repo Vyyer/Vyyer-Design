@@ -67,6 +67,17 @@ function setTheme(t){
   dispatchEvent(new CustomEvent('vyyer:theme', {detail:{theme:t}}));
 }
 
+/* On a phone the nav has room for the tabs or for the theme switcher, not
+   both, so the switcher moves into the account menu — the same element, moved,
+   rather than a second copy with the same ids. */
+const PHONE = matchMedia('(max-width: 620px)');
+function placeTheme(){
+  const sw = $('shThemeSw'), slot = $('shThemeSlot'), acct = $('shAcct');
+  if(!sw || !slot || !acct) return;
+  if(PHONE.matches){ if(sw.parentNode !== slot) slot.appendChild(sw); }
+  else if(sw.parentNode === slot) acct.parentNode.insertBefore(sw, acct);
+}
+
 /* ---- markup ---- */
 function build(nav){
   const current = nav.dataset.tab || '';
@@ -79,7 +90,7 @@ function build(nav){
   + '</nav>'
   + '<span class="sh-sp"></span>'
   + '<a class="sh-docs" href="#">Docs</a>'
-  + '<div class="sh-themesw" role="group" aria-label="Dashboard theme">'
+  + '<div class="sh-themesw" id="shThemeSw" role="group" aria-label="Dashboard theme">'
   +   '<button id="shLight" type="button" title="Light mode" aria-label="Light mode">'+SUN+'</button>'
   +   '<button id="shDark" type="button" title="Dark mode" aria-label="Dark mode">'+MOON+'</button>'
   + '</div>'
@@ -90,8 +101,12 @@ function build(nav){
   +     '<svg class="sh-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg>'
   +   '</button>'
   +   '<div class="sh-pop" id="shMenu" role="menu">'
-  +     '<div class="sh-ph"><div class="sh-em" id="shEmail"></div>'
-  +       '<button class="sh-lnk" type="button" id="shEdit">Edit Profile</button></div>'
+  +     '<div class="sh-ph">'
+  +       '<div class="sh-phmain"><div class="sh-em" id="shEmail"></div>'
+  +         '<button class="sh-lnk" type="button" id="shEdit">Edit Profile</button></div>'
+  /* on a phone the theme switcher moves in here — see placeTheme() */
+  +       '<div class="sh-themerow" id="shThemeSlot"></div>'
+  +     '</div>'
   +     '<div class="sh-div"></div><div class="sh-plist" id="shList"></div><div class="sh-div"></div>'
   +     '<button class="sh-act" type="button" id="shAdd">'
   +       icon('<path d="M12 5v14M5 12h14"/>')+'Add New Profile</button>'
@@ -218,7 +233,7 @@ function exportButton(label){
   return '<button type="button">'
     + '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'
     + '<path d="M12 3v11M8 10.5l4 4 4-4M4 17v2.4A1.6 1.6 0 005.6 21h12.8a1.6 1.6 0 001.6-1.6V17"/></svg>'
-    + (label||'Export')
+    + '<b>' + (label||'Export') + '</b>'
     + '<svg class="cv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg></button>'
     + '<div class="sh-expmenu">'
     + EXPORT_FORMATS.map(f=>`<button type="button" data-fmt="${f.id}">${f.icon}${f.label}<span class="ext">${f.ext}</span></button>`).join('')
@@ -304,6 +319,8 @@ function init(){
   if(!nav) return;
   build(nav);
   renderAcct();
+  placeTheme();
+  PHONE.addEventListener('change', placeTheme);
   let stored = null; try{ stored = localStorage.getItem('vyyer.dashTheme'); }catch(e){}
   setTheme(stored || document.documentElement.dataset.theme || 'light');
 
